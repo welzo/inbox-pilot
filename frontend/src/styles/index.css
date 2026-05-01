@@ -1,0 +1,4 @@
+/* Tailwind CSS directives — these get processed by PostCSS into real CSS */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

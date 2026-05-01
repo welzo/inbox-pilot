@@ -1,0 +1,90 @@
+# ==============================================================
+# Inbox Pilot - Docker Compose (Local Development)
+# ==============================================================
+# Usage:
+#   docker compose up --build        # Start all services
+#   docker compose down               # Stop all services
+#   docker compose down -v            # Stop + delete database volume
+#   docker compose logs backend -f    # Tail backend logs
+# ==============================================================
+
+services:
+
+  # --- PostgreSQL Database ---
+  # Stores users, senders, and email metadata.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-inbox_pilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+      POSTGRES_DB: ${POSTGRES_DB:-inbox_pilot}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-inbox_pilot}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # --- Redis ---
+  # Used only for temporary undo tokens (30-second TTL).
+  # No persistent data stored here.
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # --- FastAPI Backend ---
+  # Runs Alembic migrations on startup, then starts uvicorn with hot-reload.
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Override DATABASE_URL and REDIS_URL to use Docker service hostnames.
+      # These take precedence over the values in .env.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-inbox_pilot}:${POSTGRES_PASSWORD:-secret}@db:5432/${POSTGRES_DB:-inbox_pilot}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      # Mount source code for hot-reload during development
+      - ./backend:/app
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  # --- React Frontend (Vite Dev Server) ---
+  # Vite proxies /api/* requests to the backend container.
+  # This means the browser only talks to localhost:5173.
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      # Tells vite.config.ts where to proxy API requests
+      API_URL: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      # Preserve node_modules from the Docker image (don't overwrite with host)
+      - /app/node_modules
+    command: npm run dev -- --host 0.0.0.0
+
+volumes:
+  pgdata:

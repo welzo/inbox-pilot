@@ -1,0 +1,55 @@
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# =========================
+# Environment / Secrets
+# =========================
+.env
+.env.local
+.env.production
+.claude/
+
+# =========================
+# IDE
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# =========================
+# Node / Frontend
+# =========================
+node_modules/
+frontend/dist/
+frontend/.env.local
+
+# =========================
+# Database volumes
+# =========================
+pgdata/
+
+# =========================
+# Testing
+# =========================
+.pytest_cache/
+.coverage
+htmlcov/
+*.db
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
